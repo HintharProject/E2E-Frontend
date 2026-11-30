@@ -9,6 +9,7 @@ import {
   Clock,
   ShieldAlert,
   Shield,
+  Settings,
 } from "lucide-react";
 
 export interface ShellNavItem {
@@ -90,6 +91,15 @@ export const STAFF_NAV_ITEMS: ShellNavItem[] = [
     match: "/admin",
     exclude: ["/admin/reports", "/admin/tags", "/admin/triage"],
     adminOnly: true,
+  },
+];
+
+export const ACCOUNT_NAV_ITEMS: ShellNavItem[] = [
+  {
+    href: "/settings",
+    label: "Settings",
+    icon: Settings,
+    match: "/settings",
   },
 ];
 
@@ -177,17 +187,23 @@ export function getRouteContext(pathname: string): RouteContext {
 
   if (pathname === "/notifications") return { title: "Notifications" };
   if (pathname.startsWith("/users/")) return { title: "Scholar Dossier" };
+  if (pathname === "/settings") {
+    return { title: "Settings" };
+  }
+  if (pathname === "/settings/profile") {
+    return { parent: { label: "Settings", href: "/settings" }, title: "Profile" };
+  }
   if (pathname === "/settings/account") {
-    return { parent: { label: "Settings", href: "/settings/profile" }, title: "Account" };
+    return { parent: { label: "Settings", href: "/settings" }, title: "Account & Security" };
   }
   if (pathname === "/settings/privacy") {
-    return { parent: { label: "Settings", href: "/settings/profile" }, title: "Privacy & Safety" };
+    return { parent: { label: "Settings", href: "/settings" }, title: "Privacy & Safety" };
   }
   if (pathname === "/settings/notifications") {
-    return { parent: { label: "Settings", href: "/settings/profile" }, title: "Notifications" };
+    return { parent: { label: "Settings", href: "/settings" }, title: "Notifications" };
   }
   if (pathname.startsWith("/settings")) {
-    return { parent: { label: "Settings", href: "/settings/profile" }, title: "Profile" };
+    return { parent: { label: "Settings", href: "/settings" }, title: "Settings" };
   }
   if (pathname.startsWith("/search")) return { title: "Search" };
   if (pathname.startsWith("/tags/")) {

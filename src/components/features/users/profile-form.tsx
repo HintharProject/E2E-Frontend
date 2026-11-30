@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
+  Check,
   CheckCircle2,
   Loader2,
   Lock,
@@ -33,7 +35,7 @@ import {
   updateCurrentUser,
   uploadAvatarFileToPresignedUrl,
 } from "@/services/user-service";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 import type {
   AppUser,
@@ -47,8 +49,8 @@ const EXAM_YEARS = Array.from({ length: 17 }, (_, i) => 2024 + i);
 const EXAM_SESSIONS: { value: TargetExamSession; label: string }[] = [
   { value: "JANUARY", label: "January" },
   { value: "FEB_MARCH", label: "Feb / March" },
-  { value: "MAY_JUNE", label: "May/June" },
-  { value: "OCT_NOV", label: "Oct/Nov" },
+  { value: "MAY_JUNE", label: "May / June" },
+  { value: "OCT_NOV", label: "Oct / Nov" },
   { value: "OTHERS", label: "Others" },
 ];
 
@@ -148,6 +150,7 @@ export function ProfileForm({
     handleSubmit,
     watch,
     setValue,
+    reset,
     formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -174,6 +177,7 @@ export function ProfileForm({
     });
 
   const usernameWatch = watch("username") || "";
+  const bioWatch = watch("bio") || "";
   const levelWatch = watch("level");
   const weakSubjectsWatch = watch("weak_subjects") || [];
   const goodSubjectsWatch = watch("good_subjects") || [];
@@ -333,9 +337,23 @@ export function ProfileForm({
         }
         router.push("/forum");
       } else {
-        router.push(
-          updated.username ? `/users/@${updated.username}` : `/users/${user?.id}`
-        );
+        reset({
+          username: updated.username || data.username,
+          display_name: updated.display_name || data.display_name,
+          weak_subjects: updated.weak_subjects || [],
+          good_subjects: updated.good_subjects || [],
+          level: updated.custom_level ? "more" : updated.level || "",
+          custom_level: updated.custom_level || "",
+          bio: updated.bio || "",
+          preferred_language:
+            (updated.preferred_language as PreferredLanguage) || "EN",
+          target_exam_year: updated.target_exam_year
+            ? String(updated.target_exam_year)
+            : "",
+          target_exam_session: updated.target_exam_session || "",
+          school: updated.school || "",
+          external_links: updated.external_links || [],
+        });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to update profile.";
@@ -354,46 +372,41 @@ export function ProfileForm({
     }
   };
 
-  const onGoBack = () => {
-    if (isDirty) {
-      if (
-        window.confirm(
-          "You have unsaved changes. Are you sure you want to discard them?"
-        )
-      ) {
-        router.back();
-      }
-    } else {
-      router.back();
-    }
-  };
-
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="space-y-8 rounded-xl border border-border bg-card p-6 max-w-3xl mx-auto shadow-card"
+      className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-card divide-y divide-border/70"
     >
-      <FormErrorBanner serverMessage={serverError} />
+      {serverError && (
+        <div className="p-5 sm:p-6">
+          <FormErrorBanner serverMessage={serverError} />
+        </div>
+      )}
 
-      {/* Avatar Section (Settings mode) */}
+      {/* Section 1: Avatar (Settings mode) */}
       {!isOnboarding && (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-6 border-b border-border/60">
-          <Avatar className="size-20 ring-2 ring-border shrink-0">
-            {avatarUrlPreview && <AvatarImage src={avatarUrlPreview} />}
-            <AvatarFallback>{getInitials(user?.display_name)}</AvatarFallback>
-          </Avatar>
-          <div className="space-y-2">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">
-                Profile Photo
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {avatarSource === "CUSTOM"
-                  ? "Using a custom uploaded photo (max 2 MB, JPEG/PNG/WebP)."
-                  : "Synced automatically with your account avatar. You can upload a custom photo anytime."}
-              </p>
+        <section className="p-5 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4 min-w-0">
+              <Avatar className="size-16 shrink-0 border border-border">
+                {avatarUrlPreview && (
+                  <AvatarImage src={avatarUrlPreview} alt={user?.display_name || "Profile photo"} />
+                )}
+                <AvatarFallback>{getInitials(user?.display_name)}</AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 space-y-1">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Profile Photo
+                </h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {avatarSource === "CUSTOM"
+                    ? "Custom photo active. JPEG, PNG, or WebP up to 2 MB."
+                    : "Synced from your account avatar. Upload a custom photo anytime."}
+                </p>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -407,14 +420,14 @@ export function ProfileForm({
                 size="sm"
                 disabled={avatarBusy}
                 onClick={() => fileInputRef.current?.click()}
-                className="min-h-[44px] sm:min-h-0 gap-1.5"
+                className="min-h-[44px] sm:min-h-[34px] gap-1.5"
               >
                 {avatarBusy ? (
-                  <Loader2 className="size-3.5 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Upload className="size-3.5" />
+                  <Upload className="size-3.5" aria-hidden="true" />
                 )}
-                <span>Upload Photo</span>
+                <span>Upload photo</span>
               </Button>
               {avatarSource === "CUSTOM" && (
                 <Button
@@ -423,103 +436,139 @@ export function ProfileForm({
                   size="sm"
                   disabled={avatarBusy}
                   onClick={handleRevertAvatar}
-                  className="min-h-[44px] sm:min-h-0 gap-1.5 text-muted-foreground"
+                  className="min-h-[44px] sm:min-h-[34px] gap-1.5 text-muted-foreground"
                 >
-                  <RotateCcw className="size-3.5" />
-                  <span>Use Clerk Avatar</span>
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  <span>Use account avatar</span>
                 </Button>
               )}
             </div>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Identity: @username & Display Name */}
-      <div className="grid gap-6 sm:grid-cols-2">
-        <Field label="@username Handle" error={errors.username?.message}>
-          <div className="relative flex items-center">
-            <span className="pointer-events-none absolute left-3 text-sm font-semibold text-muted-foreground">
-              @
-            </span>
-            <Input
-              {...register("username")}
-              disabled={isCooldownActive}
-              onChange={(e) => {
-                const cleaned = e.target.value
-                  .replace(/^@+/, "")
-                  .toLowerCase()
-                  .replace(/\s+/g, "");
-                setValue("username", cleaned, {
-                  shouldValidate: true,
-                  shouldDirty: true,
-                });
-              }}
-              className="pl-7"
-              placeholder="mg_kyaw"
-              aria-invalid={!!errors.username}
-            />
-          </div>
-          {isCooldownActive && cooldownUntil ? (
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              You can change your @username again on{" "}
-              <span className="font-medium text-foreground">
-                {formatDate(cooldownUntil.toISOString())}
+      {/* Section 2: Identity & Bio */}
+      <section className="space-y-5 p-5 sm:p-6">
+        <div>
+          <h3 className="font-heading text-base font-semibold text-foreground">
+            Identity
+          </h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Your public handle, display name, and short introduction.
+          </p>
+        </div>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="@username Handle" error={errors.username?.message}>
+            <div className="relative flex items-center">
+              <span className="pointer-events-none absolute left-3 text-sm font-medium text-muted-foreground">
+                @
               </span>
-              .
-            </p>
-          ) : isUsernameChanged && normalizedWatch.length > 0 ? (
-            <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-              {checkingUsername ? (
-                <span className="inline-flex items-center gap-1 text-muted-foreground">
-                  <Loader2 className="size-3 animate-spin" /> Checking availability...
-                </span>
-              ) : availability?.available ? (
-                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
-                  <CheckCircle2 className="size-3.5" /> @{availability.username} is available
-                </span>
-              ) : availability ? (
-                <span className="inline-flex items-center gap-1 text-destructive font-medium">
-                  <XCircle className="size-3.5" />
-                  {availability.reason === "RESERVED"
-                    ? "This username is reserved."
-                    : availability.reason === "TAKEN"
-                      ? "This username is already taken."
-                      : "Use 3–30 lowercase letters, numbers, or underscores."}
-                </span>
-              ) : null}
+              <Input
+                {...register("username")}
+                disabled={isCooldownActive}
+                onChange={(e) => {
+                  const cleaned = e.target.value
+                    .replace(/^@+/, "")
+                    .toLowerCase()
+                    .replace(/\s+/g, "");
+                  setValue("username", cleaned, {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                }}
+                className="pl-7 font-mono text-sm"
+                placeholder="mg_kyaw"
+                aria-invalid={!!errors.username}
+              />
             </div>
-          ) : (
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Your public profile URL: /users/@{normalizedWatch || "handle"} (30-day cooldown after change).
+            {isCooldownActive && cooldownUntil ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Handle changes unlock on{" "}
+                <span className="font-medium text-foreground">
+                  {formatDate(cooldownUntil.toISOString())}
+                </span>
+                .
+              </p>
+            ) : isUsernameChanged && normalizedWatch.length > 0 ? (
+              <div className="mt-1 flex items-center gap-1.5 text-xs">
+                {checkingUsername ? (
+                  <span className="inline-flex items-center gap-1 text-muted-foreground">
+                    <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                    Checking availability...
+                  </span>
+                ) : availability?.available ? (
+                  <span className="inline-flex items-center gap-1 font-medium text-primary">
+                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                    @{availability.username} is available
+                  </span>
+                ) : availability ? (
+                  <span className="inline-flex items-center gap-1 font-medium text-destructive">
+                    <XCircle className="size-3.5" aria-hidden="true" />
+                    {availability.reason === "RESERVED"
+                      ? "This username is reserved."
+                      : availability.reason === "TAKEN"
+                        ? "This username is already taken."
+                        : "Use 3–30 lowercase letters, numbers, or underscores."}
+                  </span>
+                ) : null}
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Profile URL:{" "}
+                <span className="font-mono text-foreground/80">
+                  /users/@{normalizedWatch || "handle"}
+                </span>{" "}
+                (30-day cooldown after change).
+              </p>
+            )}
+          </Field>
+
+          <Field label="Display Name" error={errors.display_name?.message}>
+            <Input
+              {...register("display_name")}
+              placeholder="e.g. Mg Kyaw"
+              className="leading-relaxed"
+              aria-invalid={!!errors.display_name}
+            />
+          </Field>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="profile-bio-input"
+              className="text-sm font-medium text-foreground cursor-pointer"
+            >
+              Bio
+            </label>
+            <span className="font-mono text-xs tabular-nums text-muted-foreground">
+              {bioWatch.length}/1000
+            </span>
+          </div>
+          <Textarea
+            id="profile-bio-input"
+            {...register("bio")}
+            className="min-h-24 leading-relaxed"
+            placeholder="Share what you are studying, your exam goals, or topics you enjoy helping with."
+            aria-invalid={!!errors.bio}
+          />
+          {errors.bio?.message && (
+            <p className="text-xs font-medium text-destructive" role="alert">
+              {errors.bio.message}
             </p>
           )}
-        </Field>
+        </div>
+      </section>
 
-        <Field label="Display Name" error={errors.display_name?.message}>
-          <Input
-            {...register("display_name")}
-            placeholder="e.g. Mg Kyaw"
-            className="leading-relaxed"
-            aria-invalid={!!errors.display_name}
-          />
-        </Field>
-      </div>
-
-      <Field label="Bio (max 1000)" error={errors.bio?.message}>
-        <Textarea
-          {...register("bio")}
-          className="min-h-28 leading-relaxed"
-          placeholder="Tell us a little bit about yourself, your subjects, or your goals."
-          aria-invalid={!!errors.bio}
-        />
-      </Field>
-
-      {/* Study Context */}
-      <div className="space-y-4 rounded-xl border border-border/70 bg-muted/20 p-4">
+      {/* Section 3: Academic & Study Context */}
+      <section className="space-y-5 p-5 sm:p-6">
         <div>
-          <h3 className="text-sm font-semibold text-foreground">Study Context</h3>
-          <p className="text-xs text-muted-foreground">
-            Helps peers and mentors understand your exam timeline and preferred study language.
+          <h3 className="font-heading text-base font-semibold text-foreground">
+            Study Context
+          </h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Personalizes your feed filters and helps peers tailor explanations to your level.
           </p>
         </div>
 
@@ -555,119 +604,173 @@ export function ProfileForm({
           </Field>
         </div>
 
-        <Field label="School / Institution (optional)" error={errors.school?.message}>
-          <Input
-            {...register("school")}
-            placeholder="e.g. Yangon Academy"
-            className="leading-relaxed"
-            aria-invalid={!!errors.school}
-          />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Visible publicly unless hidden in Privacy &amp; Safety.
-          </p>
-        </Field>
-      </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="space-y-4">
+            <Field label="Education Level" error={errors.level?.message}>
+              <Select {...register("level")} aria-invalid={!!errors.level}>
+                <option value="">Select level...</option>
+                {levels.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+                <option value="more">Other...</option>
+              </Select>
+            </Field>
 
-      {/* Subjects */}
-      <div className="grid gap-8 sm:grid-cols-2">
-        <Field label="Subjects to Improve (Weak)">
-          <div className="max-h-64 overflow-y-auto rounded-lg border border-border p-4 grid gap-2">
-            {subjects.map((sub) => {
-              const isSelected = weakSubjectsWatch.includes(sub.id);
-              const isDisabled = goodSubjectsWatch.includes(sub.id);
-              return (
-                <label
-                  key={sub.id}
-                  className={`flex items-center space-x-2 text-sm leading-relaxed ${
-                    isDisabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    disabled={isDisabled}
-                    onChange={() => handleSubjectToggle(sub.id, "weak")}
-                    className="h-4 w-4 rounded border-border accent-primary focus:ring-primary"
-                  />
-                  <span>{sub.name}</span>
-                </label>
-              );
-            })}
+            {levelWatch === "more" && (
+              <Field
+                label="Custom Education Level"
+                error={errors.custom_level?.message}
+              >
+                <Input
+                  {...register("custom_level")}
+                  className="leading-relaxed"
+                  placeholder="e.g. University Year 1"
+                  aria-invalid={!!errors.custom_level}
+                />
+              </Field>
+            )}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Select subjects you want help with.
-          </p>
-        </Field>
 
-        <Field label="Strong Subjects (Good)">
-          <div className="max-h-64 overflow-y-auto rounded-lg border border-border p-4 grid gap-2">
-            {subjects.map((sub) => {
-              const isSelected = goodSubjectsWatch.includes(sub.id);
-              const isDisabled = weakSubjectsWatch.includes(sub.id);
-              return (
-                <label
-                  key={sub.id}
-                  className={`flex items-center space-x-2 text-sm leading-relaxed ${
-                    isDisabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    disabled={isDisabled}
-                    onChange={() => handleSubjectToggle(sub.id, "good")}
-                    className="h-4 w-4 rounded border-border accent-primary focus:ring-primary"
-                  />
-                  <span>{sub.name}</span>
-                </label>
-              );
-            })}
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Select subjects you can help others with.
-          </p>
-        </Field>
-      </div>
-
-      {/* Education Level */}
-      <div className="space-y-4">
-        <Field label="Education Level" error={errors.level?.message}>
-          <Select {...register("level")} className="max-w-md" aria-invalid={!!errors.level}>
-            <option value="">Select level...</option>
-            {levels.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-            <option value="more">More...</option>
-          </Select>
-        </Field>
-
-        {levelWatch === "more" && (
-          <Field label="Custom Education Level" error={errors.custom_level?.message}>
+          <Field label="School / Institution" error={errors.school?.message}>
             <Input
-              {...register("custom_level")}
-              className="max-w-md leading-relaxed"
-              placeholder="e.g. PhD in Physics"
-              aria-invalid={!!errors.custom_level}
+              {...register("school")}
+              placeholder="Optional, e.g. Yangon Academy"
+              className="leading-relaxed"
+              aria-invalid={!!errors.school}
             />
+            {!isOnboarding && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Visibility can be toggled in{" "}
+                <Link
+                  href="/settings/privacy"
+                  className="font-medium text-primary hover:underline"
+                >
+                  Privacy &amp; Safety
+                </Link>
+                .
+              </p>
+            )}
           </Field>
-        )}
-      </div>
+        </div>
+      </section>
 
-      {/* External Creator Links */}
+      {/* Section 4: Subjects */}
+      <section className="space-y-5 p-5 sm:p-6">
+        <div>
+          <h3 className="font-heading text-base font-semibold text-foreground">
+            Subjects
+          </h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Choose subjects you want help with and subjects where you can assist others.
+          </p>
+        </div>
+
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-foreground">
+                Subjects to Improve
+              </span>
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                {weakSubjectsWatch.length} selected
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {subjects.map((sub) => {
+                const isSelected = weakSubjectsWatch.includes(sub.id);
+                const isDisabled = goodSubjectsWatch.includes(sub.id);
+                return (
+                  <button
+                    key={`weak-${sub.id}`}
+                    type="button"
+                    disabled={isDisabled}
+                    aria-pressed={isSelected}
+                    title={
+                      isDisabled
+                        ? "Already selected under Strong Subjects"
+                        : undefined
+                    }
+                    onClick={() => handleSubjectToggle(sub.id, "weak")}
+                    className={cn(
+                      "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isSelected
+                        ? "border-primary/40 bg-primary/10 text-primary font-semibold"
+                        : "border-border bg-background text-foreground hover:bg-muted/70",
+                      isDisabled && "opacity-40 cursor-not-allowed hover:bg-background"
+                    )}
+                  >
+                    {isSelected && (
+                      <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{sub.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-border/50">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-foreground">
+                Strong Subjects
+              </span>
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                {goodSubjectsWatch.length} selected
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {subjects.map((sub) => {
+                const isSelected = goodSubjectsWatch.includes(sub.id);
+                const isDisabled = weakSubjectsWatch.includes(sub.id);
+                return (
+                  <button
+                    key={`good-${sub.id}`}
+                    type="button"
+                    disabled={isDisabled}
+                    aria-pressed={isSelected}
+                    title={
+                      isDisabled
+                        ? "Already selected under Subjects to Improve"
+                        : undefined
+                    }
+                    onClick={() => handleSubjectToggle(sub.id, "good")}
+                    className={cn(
+                      "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isSelected
+                        ? "border-primary/40 bg-primary/10 text-primary font-semibold"
+                        : "border-border bg-background text-foreground hover:bg-muted/70",
+                      isDisabled && "opacity-40 cursor-not-allowed hover:bg-background"
+                    )}
+                  >
+                    {isSelected && (
+                      <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{sub.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 5: External Creator Links */}
       {!isOnboarding && (
-        <div className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="space-y-4 p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                {!canEditLinks && <Lock className="size-3.5 text-muted-foreground" />}
-                External Creator Links (max 2)
+              <h3 className="font-heading text-base font-semibold text-foreground flex items-center gap-1.5">
+                {!canEditLinks && (
+                  <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                )}
+                <span>External Links</span>
               </h3>
-              <p className="text-xs text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {canEditLinks
-                  ? "Share HTTPS links to your study notes, GitHub, or YouTube channel."
-                  : "Unlock up to 2 external links at Contributor Tier 1 (Contributor)."}
+                  ? "Add up to 2 HTTPS links (study notes, YouTube channel, or GitHub) shown on your profile."
+                  : "Available once you reach Contributor Tier 1."}
               </p>
             </div>
             {canEditLinks && linkFields.length < 2 && (
@@ -676,10 +779,10 @@ export function ProfileForm({
                 variant="outline"
                 size="sm"
                 onClick={() => appendLink({ label: "", url: "" })}
-                className="min-h-[44px] sm:min-h-0 gap-1"
+                className="min-h-[44px] sm:min-h-[34px] gap-1"
               >
-                <Plus className="size-3.5" />
-                <span>Add Link</span>
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Add link</span>
               </Button>
             )}
           </div>
@@ -687,7 +790,10 @@ export function ProfileForm({
           {linkFields.length > 0 && (
             <div className="space-y-3">
               {linkFields.map((fieldItem, index) => (
-                <div key={fieldItem.id} className="grid gap-3 sm:grid-cols-12 items-start">
+                <div
+                  key={fieldItem.id}
+                  className="grid gap-3 sm:grid-cols-12 items-start"
+                >
                   <div className="sm:col-span-4">
                     <Input
                       {...register(`external_links.${index}.label` as const)}
@@ -724,7 +830,7 @@ export function ProfileForm({
                         aria-label="Remove external link"
                         className="min-h-[44px] min-w-[44px] sm:min-h-9 sm:min-w-9 text-muted-foreground hover:text-destructive"
                       >
-                        <Trash2 className="size-4" />
+                        <Trash2 className="size-4" aria-hidden="true" />
                       </Button>
                     )}
                   </div>
@@ -732,38 +838,59 @@ export function ProfileForm({
               ))}
             </div>
           )}
-        </div>
+        </section>
       )}
 
-      <div className="flex items-center gap-4 pt-4 border-t border-border/50">
-        <Button type="submit" disabled={isSubmitting} className="min-h-[44px] sm:min-h-0">
-          {isSubmitting
-            ? "Saving..."
-            : isOnboarding
-              ? "Save & Continue"
-              : "Save Profile"}
-        </Button>
-        {isOnboarding ? (
+      {/* Footer Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-muted/20 px-5 py-4 sm:px-6">
+        <div className="text-xs text-muted-foreground">
+          {!isOnboarding && isDirty
+            ? "You have unsaved changes."
+            : !isOnboarding
+              ? "All profile changes are saved."
+              : null}
+        </div>
+        <div className="flex items-center gap-2.5">
+          {isOnboarding ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onSkip}
+              disabled={isSubmitting}
+              className="min-h-[44px] sm:min-h-0"
+            >
+              Skip
+            </Button>
+          ) : (
+            isDirty && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => reset()}
+                disabled={isSubmitting}
+                className="min-h-[44px] sm:min-h-0"
+              >
+                Discard
+              </Button>
+            )
+          )}
           <Button
-            type="button"
-            variant="ghost"
-            onClick={onSkip}
-            disabled={isSubmitting}
+            type="submit"
+            disabled={isSubmitting || (!isOnboarding && !isDirty)}
             className="min-h-[44px] sm:min-h-0"
           >
-            Skip
+            {isSubmitting ? (
+              <>
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                <span>Saving...</span>
+              </>
+            ) : isOnboarding ? (
+              "Save & Continue"
+            ) : (
+              "Save changes"
+            )}
           </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onGoBack}
-            disabled={isSubmitting}
-            className="min-h-[44px] sm:min-h-0"
-          >
-            Go Back
-          </Button>
-        )}
+        </div>
       </div>
     </form>
   );

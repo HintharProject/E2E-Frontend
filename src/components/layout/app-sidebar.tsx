@@ -7,7 +7,6 @@ import { UserButton } from "@clerk/nextjs";
 import {
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
   UserCog,
   ArrowUpRight,
   LogIn,
@@ -30,6 +29,7 @@ import {
   WORKSPACE_NAV_ITEMS,
   LIBRARY_NAV_ITEMS,
   STAFF_NAV_ITEMS,
+  ACCOUNT_NAV_ITEMS,
   getUserInitials,
   type ShellNavItem,
 } from "./nav-config";
@@ -339,6 +339,62 @@ export function AppSidebar() {
             </nav>
           </div>
         )}
+
+        {/* Group 4: Account & Settings */}
+        <div className={cn(isSidebarCollapsed && "pt-2 border-t border-sidebar-border")}>
+          {!isSidebarCollapsed && (
+            <div className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Preferences
+            </div>
+          )}
+          <nav aria-label="Preferences" className="flex flex-col gap-1">
+            {ACCOUNT_NAV_ITEMS.map((item) => {
+              const active = isNavActive(pathname, item.match, item.exclude);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  prefetch={user ? undefined : false}
+                  onClick={(e) => {
+                    if (!user) {
+                      e.preventDefault();
+                      requireAuth(undefined, {
+                        actionLabel: "access settings",
+                        redirectUrl: item.href,
+                      });
+                    }
+                  }}
+                  title={isSidebarCollapsed ? item.label : undefined}
+                  aria-label={isSidebarCollapsed ? item.label : undefined}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "group flex items-center rounded-lg text-sm font-medium transition-colors whitespace-nowrap select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                    isSidebarCollapsed
+                      ? "justify-center size-10 mx-auto"
+                      : "h-9 px-2.5 gap-2.5",
+                    active
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold border border-primary/20 shadow-2xs"
+                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground border border-transparent"
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      "size-4 shrink-0 transition-colors",
+                      active
+                        ? "text-primary"
+                        : "text-muted-foreground group-hover:text-foreground"
+                    )}
+                    aria-hidden="true"
+                  />
+                  {!isSidebarCollapsed && (
+                    <span className="truncate">{item.label}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
       </div>
 
       {/* Sidebar Footer: Account Identity & Utilities */}
@@ -456,14 +512,6 @@ export function AppSidebar() {
                 <AvatarFallback>{getUserInitials(user.display_name)}</AvatarFallback>
               </Avatar>
             </Link>
-            <Link
-              href="/settings/profile"
-              title="Profile Settings"
-              aria-label="Profile Settings"
-              className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-            >
-              <Settings className="size-4" aria-hidden="true" />
-            </Link>
             <ThemeToggle />
             <UserButton
               appearance={{
@@ -507,16 +555,11 @@ export function AppSidebar() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-1 px-0.5">
-              <Link
-                href="/settings/profile"
-                title="Profile Settings"
-                aria-label="Profile Settings"
-                className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-              >
-                <Settings className="size-4" aria-hidden="true" />
-              </Link>
-              <ThemeToggle />
+            <div className="flex items-center justify-between gap-2 px-1">
+              <div className="flex items-center gap-1.5">
+                <ThemeToggle />
+                <span className="text-xs text-muted-foreground">Theme</span>
+              </div>
               <div className="flex size-9 items-center justify-center">
                 <UserButton
                   appearance={{

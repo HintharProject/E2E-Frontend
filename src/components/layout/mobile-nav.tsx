@@ -20,6 +20,7 @@ import {
   WORKSPACE_NAV_ITEMS,
   LIBRARY_NAV_ITEMS,
   STAFF_NAV_ITEMS,
+  ACCOUNT_NAV_ITEMS,
   getUserInitials,
   type ShellNavItem,
 } from "./nav-config";
@@ -169,7 +170,7 @@ export function MobileNav({ user }: MobileNavProps) {
                   <span>Profile</span>
                 </Link>
                 <Link
-                  href="/settings/profile"
+                  href="/settings"
                   onClick={closeMobileNav}
                   className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
                 >
@@ -337,6 +338,52 @@ export function MobileNav({ user }: MobileNavProps) {
               </nav>
             </div>
           )}
+
+          {/* Group 4: Preferences */}
+          <div>
+            <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Preferences
+            </div>
+            <nav aria-label="Preferences" className="flex flex-col gap-1">
+              {ACCOUNT_NAV_ITEMS.map((item) => {
+                const active = isNavActive(pathname, item.match, item.exclude);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    prefetch={user ? undefined : false}
+                    onClick={(e) => {
+                      closeMobileNav();
+                      if (!user) {
+                        e.preventDefault();
+                        requireAuth(undefined, {
+                          actionLabel: "access settings",
+                          redirectUrl: item.href,
+                        });
+                      }
+                    }}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-sidebar-accent text-sidebar-accent-foreground border border-primary/20 font-semibold"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        "size-4 shrink-0",
+                        active ? "text-primary" : "text-muted-foreground"
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
         </div>
       </div>
     </div>

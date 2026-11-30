@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
-import { AtSign, Eye, Loader2, ShieldBan, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useBlockedUsers } from "@/hooks/use-user-social";
 import { useBlockUser } from "@/hooks/use-interactions";
@@ -36,7 +36,7 @@ const MENTION_POLICY_OPTIONS: {
   {
     value: "NOBODY",
     label: "Nobody",
-    description: "Disable @mention notifications across the platform.",
+    description: "Disable @mention alerts across the platform.",
   },
 ];
 
@@ -71,7 +71,8 @@ export function PrivacySettingsView() {
       queryClient.invalidateQueries({ queryKey: ["user"] });
       toast.success("Privacy preference updated.");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to update privacy setting.";
+      const msg =
+        err instanceof Error ? err.message : "Failed to update privacy setting.";
       toast.error(msg);
     } finally {
       setSavingField(null);
@@ -79,6 +80,7 @@ export function PrivacySettingsView() {
   };
 
   const handleMentionPolicyChange = async (policy: MentionPolicy) => {
+    if ((user?.allow_mentions_from ?? "EVERYONE") === policy) return;
     setSavingField("allow_mentions_from");
     try {
       const token = await getMutationAuthToken(getToken);
@@ -86,10 +88,13 @@ export function PrivacySettingsView() {
       await updateCurrentUser({ allow_mentions_from: policy }, token);
       queryClient.invalidateQueries({ queryKey: ["currentUser"] });
       queryClient.invalidateQueries({ queryKey: ["user"] });
-      queryClient.invalidateQueries({ queryKey: ["notifications", "preferences"] });
+      queryClient.invalidateQueries({
+        queryKey: ["notifications", "preferences"],
+      });
       toast.success("Mention reachability policy updated.");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to update mention policy.";
+      const msg =
+        err instanceof Error ? err.message : "Failed to update mention policy.";
       toast.error(msg);
     } finally {
       setSavingField(null);
@@ -99,16 +104,21 @@ export function PrivacySettingsView() {
   if (userLoading) {
     return (
       <div className="space-y-6">
+        <div className="space-y-2">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-4 w-72" />
+        </div>
         <Skeleton className="h-44 rounded-xl" />
-        <Skeleton className="h-56 rounded-xl" />
+        <Skeleton className="h-48 rounded-xl" />
+        <Skeleton className="h-40 rounded-xl" />
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="py-8">
-        <p className="text-muted-foreground">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-card">
+        <p className="text-sm text-muted-foreground">
           Please sign in to manage your privacy and safety settings.
         </p>
       </div>
@@ -117,121 +127,159 @@ export function PrivacySettingsView() {
 
   const showSchool = user.show_school_publicly ?? true;
   const showWeakSubjects = user.show_weak_subjects_publicly ?? true;
+  const currentMentionPolicy = user.allow_mentions_from ?? "EVERYONE";
   const blockedUsers = blockedQuery.data?.data ?? [];
   const meta = blockedQuery.data?.meta;
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      {/* Card 1: Profile Visibility */}
-      <section className="rounded-xl border border-border bg-card p-6 shadow-card space-y-5">
-        <div className="flex items-start gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Eye className="size-4" aria-hidden="true" />
-          </div>
-          <div>
-            <h2 className="font-heading text-base font-semibold text-foreground">
-              Profile Visibility
-            </h2>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Control which optional details appear on your public profile. Platform moderators can still review accounts for safety.
-            </p>
-          </div>
+    <div className="space-y-6">
+      <div>
+        <h2 className="font-heading text-lg font-semibold text-foreground">
+          Privacy &amp; Safety
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Control what appears on your public profile, who can @mention you, and manage blocked accounts.
+        </p>
+      </div>
+
+      {/* Section 1: Profile Visibility */}
+      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+        <div className="border-b border-border/70 px-5 py-4 sm:px-6">
+          <h3 className="font-heading text-base font-semibold text-foreground">
+            Profile Visibility
+          </h3>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            Choose which optional study details appear on your public profile. Moderators can still review accounts for safety.
+          </p>
         </div>
 
-        <div className="divide-y divide-border/60">
-          <label className="flex items-start justify-between gap-4 py-3.5 cursor-pointer">
-            <div className="space-y-0.5">
-              <p className="text-sm font-medium text-foreground leading-relaxed">
-                Show my school / institution on my public profile
-              </p>
-              <p className="text-xs text-muted-foreground leading-relaxed">
+        <div className="divide-y divide-border/70">
+          <div className="flex items-center justify-between gap-4 px-5 py-4 sm:px-6">
+            <label
+              htmlFor="privacy-show-school"
+              className="min-w-0 flex-1 cursor-pointer space-y-0.5"
+            >
+              <span className="block text-sm font-medium text-foreground">
+                Show school / institution publicly
+              </span>
+              <span className="block text-xs leading-relaxed text-muted-foreground">
                 When off, your school name is hidden from peers and guests.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 pt-0.5">
+              </span>
+            </label>
+            <div className="flex min-h-[44px] items-center gap-2.5 shrink-0">
               {savingField === "show_school_publicly" && (
-                <Loader2 className="size-3.5 animate-spin text-primary" />
+                <Loader2
+                  className="size-3.5 animate-spin text-primary"
+                  aria-hidden="true"
+                />
               )}
-              <input
-                type="checkbox"
+              <Switch
+                id="privacy-show-school"
                 checked={showSchool}
                 disabled={savingField !== null}
-                onChange={(e) =>
-                  handleToggle("show_school_publicly", e.target.checked)
+                onCheckedChange={(checked) =>
+                  handleToggle("show_school_publicly", checked)
                 }
-                aria-label="Show my school or institution on my public profile"
-                className="h-5 w-5 rounded border-border accent-primary cursor-pointer"
+                aria-label="Show school or institution publicly"
               />
             </div>
-          </label>
+          </div>
 
-          <label className="flex items-start justify-between gap-4 py-3.5 cursor-pointer">
-            <div className="space-y-0.5">
-              <p className="text-sm font-medium text-foreground leading-relaxed">
-                Show my &ldquo;Subjects to Improve&rdquo; on my public profile
-              </p>
-              <p className="text-xs text-muted-foreground leading-relaxed">
+          <div className="flex items-center justify-between gap-4 px-5 py-4 sm:px-6">
+            <label
+              htmlFor="privacy-show-weak-subjects"
+              className="min-w-0 flex-1 cursor-pointer space-y-0.5"
+            >
+              <span className="block text-sm font-medium text-foreground">
+                Show &ldquo;Subjects to Improve&rdquo; publicly
+              </span>
+              <span className="block text-xs leading-relaxed text-muted-foreground">
                 Hiding this publicly still keeps your personal{" "}
                 <span className="font-medium text-foreground">
-                  &ldquo;My Subjects &amp; Level&rdquo;
+                  My Subjects &amp; Level
                 </span>{" "}
-                feed filter working normally.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                feed filter active.
+              </span>
+            </label>
+            <div className="flex min-h-[44px] items-center gap-2.5 shrink-0">
               {savingField === "show_weak_subjects_publicly" && (
-                <Loader2 className="size-3.5 animate-spin text-primary" />
+                <Loader2
+                  className="size-3.5 animate-spin text-primary"
+                  aria-hidden="true"
+                />
               )}
-              <input
-                type="checkbox"
+              <Switch
+                id="privacy-show-weak-subjects"
                 checked={showWeakSubjects}
                 disabled={savingField !== null}
-                onChange={(e) =>
-                  handleToggle("show_weak_subjects_publicly", e.target.checked)
+                onCheckedChange={(checked) =>
+                  handleToggle("show_weak_subjects_publicly", checked)
                 }
-                aria-label="Show my subjects to improve on my public profile"
-                className="h-5 w-5 rounded border-border accent-primary cursor-pointer"
+                aria-label="Show subjects to improve publicly"
               />
             </div>
-          </label>
+          </div>
         </div>
       </section>
 
-      {/* Card 2: Mentions & Reachability */}
-      <section className="rounded-xl border border-border bg-card p-6 shadow-card space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <AtSign className="size-4" aria-hidden="true" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="font-heading text-base font-semibold text-foreground">
+      {/* Section 2: Mentions & Reachability */}
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-card space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="font-heading text-base font-semibold text-foreground">
               Mentions &amp; Reachability
-            </h2>
-            <p className="text-xs text-muted-foreground leading-relaxed">
+            </h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
               Choose who can trigger @mention notifications for you in posts, problems, solutions, and comments.
             </p>
           </div>
+          {savingField === "allow_mentions_from" && (
+            <Loader2
+              className="size-4 shrink-0 animate-spin text-primary"
+              aria-hidden="true"
+            />
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div
+          role="radiogroup"
+          aria-label="Mention reachability policy"
+          className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+        >
           {MENTION_POLICY_OPTIONS.map((opt) => {
-            const active = (user.allow_mentions_from ?? "EVERYONE") === opt.value;
+            const active = currentMentionPolicy === opt.value;
             return (
               <button
                 key={opt.value}
                 type="button"
+                role="radio"
+                aria-checked={active}
                 disabled={savingField !== null}
-                aria-pressed={active}
                 onClick={() => handleMentionPolicyChange(opt.value)}
                 className={cn(
-                  "flex min-h-[44px] flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                  "flex min-h-[44px] flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
                   active
                     ? "border-primary bg-primary/[0.06] text-foreground"
                     : "border-border bg-background text-foreground hover:bg-muted/50"
                 )}
               >
-                <span className="text-xs font-semibold">{opt.label}</span>
-                <span className="text-[11px] text-muted-foreground leading-relaxed">
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="text-sm font-medium">{opt.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
+                      active
+                        ? "border-primary bg-primary"
+                        : "border-input bg-card"
+                    )}
+                  >
+                    {active && (
+                      <span className="size-1.5 rounded-full bg-primary-foreground" />
+                    )}
+                  </span>
+                </div>
+                <span className="text-xs leading-relaxed text-muted-foreground">
                   {opt.description}
                 </span>
               </button>
@@ -249,89 +297,104 @@ export function PrivacySettingsView() {
         </p>
       </section>
 
-      {/* Card 3: Blocked Users */}
-      <section className="rounded-xl border border-border bg-card p-6 shadow-card space-y-5">
-        <div className="flex items-start gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
-            <ShieldBan className="size-4" aria-hidden="true" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="font-heading text-base font-semibold text-foreground">
+      {/* Section 3: Blocked Users */}
+      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+        <div className="border-b border-border/70 px-5 py-4 sm:px-6">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-heading text-base font-semibold text-foreground">
               Blocked Users
-            </h2>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Blocking removes follow connections in both directions, hides each other&apos;s posts, lessons, and search results, and prevents replies. Existing public Solve! solutions on shared past papers remain intact.
-            </p>
+            </h3>
+            {blockedUsers.length > 0 && (
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                {meta?.total_count ?? blockedUsers.length}
+              </span>
+            )}
           </div>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            Blocking removes follow connections in both directions, hides each other&apos;s posts, lessons, and search results, and prevents replies. Existing public Solve! solutions on shared past papers remain intact.
+          </p>
         </div>
 
         {blockedQuery.isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-14 rounded-xl" />
-            <Skeleton className="h-14 rounded-xl" />
+          <div className="space-y-3 p-5 sm:p-6">
+            <Skeleton className="h-14 rounded-lg" />
+            <Skeleton className="h-14 rounded-lg" />
           </div>
         ) : blockedQuery.isError ? (
-          <p className="text-sm text-muted-foreground">
-            Could not load blocked users.
-          </p>
+          <div className="px-5 py-8 text-center sm:px-6">
+            <p className="text-sm text-muted-foreground">
+              Could not load blocked users.
+            </p>
+          </div>
         ) : blockedUsers.length === 0 ? (
-          <EmptyState
-            icon={ShieldCheck}
-            title="No blocked users"
-            description="Users you block from their profile will appear here if you ever want to unblock them."
-          />
+          <div className="px-5 py-10 text-center sm:px-6">
+            <ShieldCheck
+              className="mx-auto size-6 text-muted-foreground/70"
+              aria-hidden="true"
+            />
+            <p className="mt-2.5 text-sm font-medium text-foreground">
+              No blocked accounts
+            </p>
+            <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
+              Accounts you block from a peer&apos;s profile will appear here if you decide to unblock them later.
+            </p>
+          </div>
         ) : (
-          <div className="space-y-2.5">
-            {blockedUsers.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3.5"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <Avatar className="size-10 shrink-0 border border-border">
-                    {item.profile_image_url && (
-                      <AvatarImage src={item.profile_image_url} />
-                    )}
-                    <AvatarFallback>{getInitials(item.display_name)}</AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate leading-relaxed">
-                      {item.display_name}
-                    </p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      @{item.username} · Blocked {formatDate(item.blocked_at)}
-                    </p>
-                  </div>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={blockMutation.isPending}
-                  onClick={() =>
-                    blockMutation.mutate({ userId: item.id, isBlocking: false })
-                  }
-                  className="min-h-[44px] sm:min-h-0 shrink-0"
+          <div>
+            <div className="divide-y divide-border/70">
+              {blockedUsers.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3.5 sm:px-6"
                 >
-                  Unblock
-                </Button>
-              </div>
-            ))}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar className="size-10 shrink-0 border border-border">
+                      {item.profile_image_url && (
+                        <AvatarImage src={item.profile_image_url} />
+                      )}
+                      <AvatarFallback>
+                        {getInitials(item.display_name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {item.display_name}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        @{item.username} · Blocked {formatDate(item.blocked_at)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={blockMutation.isPending}
+                    onClick={() =>
+                      blockMutation.mutate({ userId: item.id, isBlocking: false })
+                    }
+                    className="min-h-[44px] sm:min-h-[34px] shrink-0"
+                  >
+                    Unblock
+                  </Button>
+                </div>
+              ))}
+            </div>
 
             {(meta?.previous || meta?.next) && (
-              <div className="flex items-center justify-between pt-2">
+              <div className="flex items-center justify-between border-t border-border/70 bg-muted/20 px-5 py-3 sm:px-6">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   disabled={!meta.previous}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="min-h-[44px] sm:min-h-0"
+                  className="min-h-[44px] sm:min-h-[34px]"
                 >
                   Previous
                 </Button>
-                <span className="text-xs text-muted-foreground font-mono">
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
                   Page {page}
                 </span>
                 <Button
@@ -340,7 +403,7 @@ export function PrivacySettingsView() {
                   size="sm"
                   disabled={!meta.next}
                   onClick={() => setPage((p) => p + 1)}
-                  className="min-h-[44px] sm:min-h-0"
+                  className="min-h-[44px] sm:min-h-[34px]"
                 >
                   Next
                 </Button>
@@ -352,4 +415,3 @@ export function PrivacySettingsView() {
     </div>
   );
 }
-
