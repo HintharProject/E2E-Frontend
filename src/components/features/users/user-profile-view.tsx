@@ -34,7 +34,7 @@ import { StaffUserQuickActions } from "@/components/features/moderation/staff-us
 import { useAuthGate } from "@/components/features/auth/auth-gate-modal";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useLevels, useSubjects } from "@/hooks/use-metadata";
-import { isStaffRole } from "@/types/user";
+import { isAdminOrSuperAdmin, isStaffRole } from "@/types/user";
 import { useContributionStats } from "@/hooks/use-contribution";
 import { useBlockUser, useFollowUser } from "@/hooks/use-interactions";
 import { ProfileSkeleton } from "../skeletons";
@@ -577,7 +577,10 @@ export function UserProfileView({ userId }: { userId: string }) {
       />
 
       <ProfileLessonsRail userId={profile.id} />
-      <ProfileActivityTabs userId={profile.id} />
+      <ProfileActivityTabs
+        userId={profile.id}
+        canViewLedger={isSelf || isAdminOrSuperAdmin(appCurrentUser?.role)}
+      />
 
       <FollowListModal
         open={followModalMode !== null}

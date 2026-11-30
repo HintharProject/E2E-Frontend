@@ -148,12 +148,24 @@ function ContributionsTimeline({ userId }: { userId: string }) {
   );
 }
 
-export function ProfileActivityTabs({ userId }: { userId: string }) {
+export function ProfileActivityTabs({
+  userId,
+  canViewLedger = false,
+}: {
+  userId: string;
+  canViewLedger?: boolean;
+}) {
   const [tab, setTab] = useState<ProfileTab>("posts");
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
   const { data: stats } = useContributionStats(userId);
   const activityPoints = getActivityPoints(stats);
+
+  const visibleTabs = canViewLedger
+    ? TABS
+    : TABS.filter((item) => item.id !== "reputation");
+  const activeTab: ProfileTab =
+    tab === "reputation" && !canViewLedger ? "posts" : tab;
 
   const pointsMap: Partial<Record<ProfileTab, number>> = {
     posts: activityPoints.posts,
@@ -193,9 +205,9 @@ export function ProfileActivityTabs({ userId }: { userId: string }) {
   return (
     <section className="mt-10">
       <nav aria-label="Profile activity sections" className="flex items-center gap-1.5 overflow-x-auto border-b border-border pb-2">
-        {TABS.map((item) => {
+        {visibleTabs.map((item) => {
           const pts = pointsMap[item.id] ?? 0;
-          const isActive = tab === item.id;
+          const isActive = activeTab === item.id;
           return (
             <button
               key={item.id}
@@ -230,15 +242,15 @@ export function ProfileActivityTabs({ userId }: { userId: string }) {
       </nav>
 
       <div className="mt-6">
-        {tab === "posts" && (
+        {activeTab === "posts" && (
           <div className="relative border-l border-border pl-6">
             <ForumFeed authorId={userId} />
           </div>
         )}
-        {tab === "problems" && <ProblemsTimeline userId={userId} />}
-        {tab === "contributions" && <ContributionsTimeline userId={userId} />}
-        {tab === "collections" && <ProfileCollectionsTab userId={userId} />}
-        {tab === "reputation" && <ContributionLedgerTable userId={userId} />}
+        {activeTab === "problems" && <ProblemsTimeline userId={userId} />}
+        {activeTab === "contributions" && <ContributionsTimeline userId={userId} />}
+        {activeTab === "collections" && <ProfileCollectionsTab userId={userId} />}
+        {activeTab === "reputation" && canViewLedger && <ContributionLedgerTable userId={userId} />}
       </div>
     </section>
   );
