@@ -27,6 +27,7 @@ function ProblemsFeed() {
   const subjects = parseFilterList(searchParams.get("subject"));
   const levels = parseFilterList(searchParams.get("level"));
   const confidence = (searchParams.get("confidence") as ConfidenceFilterValue) || "";
+  const following = searchParams.get("following") === "true";
   const currentSort = (searchParams.get("sort") as ContentSortMode) || "default";
   const currentTimeframe = (searchParams.get("timeframe") as TimeframeFilter) || "all";
 
@@ -41,9 +42,10 @@ function ProblemsFeed() {
     refetch,
     isRefetching,
   } = useProblems({
-    subject: subjects.length > 0 ? subjects[0] : "",
-    level: levels.length > 0 ? levels[0] : "",
+    subject: subjects.join(","),
+    level: levels.join(","),
     confidence,
+    following,
     sort: currentSort,
     timeframe: currentTimeframe,
   });

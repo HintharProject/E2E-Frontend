@@ -15,6 +15,7 @@ export default async function ForumMainPage(props: {
   const levels = parseFilterList(searchParams?.level);
   const postTypes = parseFilterList(searchParams?.post_type);
   const tagIds = parseFilterList(searchParams?.tags);
+  const following = searchParams?.following === "true";
 
   return (
     <div className="flex flex-col gap-5">
@@ -43,6 +44,7 @@ export default async function ForumMainPage(props: {
             postTypes={postTypes}
             tagIds={tagIds}
             feed="main"
+            following={following}
             hideSort
           />
         </div>

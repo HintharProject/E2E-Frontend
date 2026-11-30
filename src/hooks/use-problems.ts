@@ -15,6 +15,7 @@ export interface ProblemFilters {
   feed_visibility?: string;
   authorId?: string;
   resource?: string;
+  following?: boolean;
 }
 
 export function usePaperProblems(resourceId?: string) {
@@ -41,10 +42,11 @@ export function usePaperProblems(resourceId?: string) {
 export function useProblems(filters: ProblemFilters = {}) {
   const { getToken, isSignedIn } = useAuth();
   const { isAuthed, getOptionalToken } = resolveClientAuth(isSignedIn, getToken);
-  const { authorId, ...otherFilters } = filters;
+  const { authorId, following, ...otherFilters } = filters;
   const apiFilters = {
     ...otherFilters,
     ...(authorId ? { author: authorId } : {}),
+    ...(following ? { following: "true" } : {}),
   };
 
   return useInfiniteQuery({

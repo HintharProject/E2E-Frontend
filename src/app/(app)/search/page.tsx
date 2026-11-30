@@ -16,8 +16,10 @@ import {
   Filter,
   SlidersHorizontal,
   RotateCcw,
+  Users,
 } from "lucide-react";
 import { ConfidenceBadge } from "@/components/features/problems/confidence-badge";
+import { ContributorBadge } from "@/components/features/contributions/contributor-badge";
 import { useUnifiedSearch } from "@/hooks/use-unified-search";
 import { useSubjects, useLevels } from "@/hooks/use-metadata";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -102,7 +104,8 @@ export default function SearchPage(props: {
   const problems = data?.results.problems || [];
   const lessons = data?.results.lessons || [];
   const resources = data?.results.resources || [];
-  const counts = data?.counts || { posts: 0, problems: 0, lessons: 0, resources: 0, total: 0 };
+  const users = data?.results.users || [];
+  const counts = data?.counts || { posts: 0, problems: 0, lessons: 0, resources: 0, users: 0, total: 0 };
 
   const hasActiveFacets = Boolean(subject || level || sort !== "default" || timeframe !== "all");
 
@@ -177,6 +180,7 @@ export default function SearchPage(props: {
             { id: "problems", label: "Problems", count: counts.problems },
             { id: "lessons", label: "Lessons", count: counts.lessons },
             { id: "resources", label: "Exam Papers", count: counts.resources },
+            { id: "users", label: "People", count: counts.users ?? 0 },
           ].map((tab) => {
             const isActive = category === tab.id;
             return (
@@ -704,6 +708,68 @@ export default function SearchPage(props: {
                           </span>
                           <ArrowRight className="size-4 text-muted-foreground group-hover:text-warning group-hover:translate-x-0.5 transition-all hidden sm:block" />
                         </div>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Pillar 5: People */}
+              {(category === "all" || category === "users") && users.length > 0 && (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="flex items-center gap-2 text-sm font-bold font-heading text-foreground">
+                      <Users className="size-4 text-primary" /> People ({counts.users ?? users.length})
+                    </h2>
+                    {category === "all" && (counts.users ?? 0) > users.length && (
+                      <button
+                        type="button"
+                        onClick={() => setCategory("users")}
+                        className="text-xs text-primary hover:underline font-semibold cursor-pointer"
+                      >
+                        View all people →
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {users.map((person) => (
+                      <Link
+                        key={person.id}
+                        href={person.username ? `/users/@${person.username}` : `/users/${person.id}`}
+                        className="group flex items-center justify-between gap-3 p-4 rounded-xl border border-border bg-card shadow-card hover:border-primary/50 hover:shadow-card-hover transition-all"
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <Avatar className="size-10 shrink-0 border border-border">
+                            {person.image_url && <AvatarImage src={person.image_url} />}
+                            <AvatarFallback>
+                              {person.display_name?.slice(0, 2).toUpperCase() || "?"}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-sm font-semibold text-foreground group-hover:text-primary truncate leading-relaxed">
+                                {person.display_name}
+                              </span>
+                              <ContributorBadge tier={person.contributor_tier} size="sm" />
+                            </div>
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
+                              {person.username && <span>@{person.username}</span>}
+                              {person.level && <span>· {person.level.name}</span>}
+                            </div>
+                            {person.good_subjects && person.good_subjects.length > 0 && (
+                              <div className="flex flex-wrap gap-1 pt-0.5">
+                                {person.good_subjects.slice(0, 3).map((sub) => (
+                                  <Badge key={sub.id} variant="secondary" className="text-[10px] py-0 px-1.5">
+                                    {sub.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
                       </Link>
                     ))}
                   </div>

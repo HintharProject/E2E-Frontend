@@ -11,11 +11,14 @@ import {
   Hash,
   SlidersHorizontal,
   Loader2,
+  Sparkles,
+  Users,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { ContentSortToggle } from "@/components/ui/content-sort-toggle";
 import { useSubjects, useLevels, useTags } from "@/hooks/use-metadata";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { parseFilterList, serializeFilterList } from "@/lib/filter-params";
 import type { ContentSortMode, TimeframeFilter } from "@/types";
 import { cn } from "@/lib/utils";
@@ -25,6 +28,7 @@ export interface HorizontalFilterBarProps {
   showStateFilter?: boolean;
   hideTags?: boolean;
   showConfidenceFilter?: boolean;
+  showFollowingToggle?: boolean;
   postTypeOptions?: { value: string; label: string }[];
   /** Built-in URL-synced Default / Popular / Newest sort toggle in the right slot. */
   showSort?: boolean;
@@ -284,6 +288,7 @@ export function HorizontalFilterBar({
   showStateFilter = false,
   hideTags = false,
   showConfidenceFilter = false,
+  showFollowingToggle = true,
   postTypeOptions = [
     { value: "QUESTION", label: "Question" },
     { value: "SHARING", label: "Sharing" },
@@ -301,6 +306,7 @@ export function HorizontalFilterBar({
   const isManagePage = pathname === "/lessons/manage";
   const effectiveShowStateFilter = showStateFilter || isManagePage;
 
+  const { user: appCurrentUser } = useCurrentUser();
   const { data: subjects = [], isLoading: subjectsLoading } = useSubjects();
   const { data: levels = [], isLoading: levelsLoading } = useLevels();
   const { data: tags = [], isLoading: tagsLoading } = useTags();
@@ -311,13 +317,33 @@ export function HorizontalFilterBar({
   const selectedTags = parseFilterList(searchParams.get("tags"));
   const selectedConfidence = searchParams.get("confidence") || "";
   const selectedState = searchParams.get("state") || "PUBLISHED";
+  const selectedFollowing = searchParams.get("following") === "true";
 
   const currentSort = (searchParams.get("sort") as ContentSortMode) || "default";
   const currentTimeframe = (searchParams.get("timeframe") as TimeframeFilter) || "all";
 
+  const mySubjectIds = Array.from(
+    new Set([
+      ...(appCurrentUser?.weak_subjects ?? []),
+      ...(appCurrentUser?.good_subjects ?? []),
+    ])
+  );
+  const myLevelIds = appCurrentUser?.level ? [appCurrentUser.level] : [];
+  const hasMyAcademicProfile =
+    Boolean(appCurrentUser) &&
+    (mySubjectIds.length > 0 || myLevelIds.length > 0);
+
+  const isMySubjectsActive =
+    hasMyAcademicProfile &&
+    mySubjectIds.length === selectedSubjects.length &&
+    mySubjectIds.every((id) => selectedSubjects.includes(id)) &&
+    myLevelIds.length === selectedLevels.length &&
+    myLevelIds.every((id) => selectedLevels.includes(id));
+
   const hasFilters =
     selectedSubjects.length > 0 ||
     selectedLevels.length > 0 ||
+    selectedFollowing ||
     (showPostType && selectedTypes.length > 0) ||
     (!hideTags && selectedTags.length > 0) ||
     (showConfidenceFilter && Boolean(selectedConfidence)) ||
@@ -356,7 +382,29 @@ export function HorizontalFilterBar({
     next.delete("post_type");
     next.delete("tags");
     next.delete("confidence");
+    next.delete("following");
     if (effectiveShowStateFilter) next.delete("state");
+    const qs = next.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  }
+
+  function toggleMySubjectsFilter() {
+    const next = new URLSearchParams(searchParams.toString());
+    if (isMySubjectsActive) {
+      next.delete("subject");
+      next.delete("level");
+    } else {
+      if (mySubjectIds.length > 0) {
+        next.set("subject", serializeFilterList(mySubjectIds));
+      } else {
+        next.delete("subject");
+      }
+      if (myLevelIds.length > 0) {
+        next.set("level", serializeFilterList(myLevelIds));
+      } else {
+        next.delete("level");
+      }
+    }
     const qs = next.toString();
     router.push(qs ? `${pathname}?${qs}` : pathname);
   }
@@ -392,6 +440,14 @@ export function HorizontalFilterBar({
 
   // Build removable active filter pills
   const activePills: { key: string; label: string; onRemove: () => void }[] = [];
+
+  if (selectedFollowing) {
+    activePills.push({
+      key: "following-true",
+      label: "Following",
+      onRemove: () => setSingleParam("following", ""),
+    });
+  }
 
   for (const levelId of selectedLevels) {
     const found = levels.find((l) => l.id === levelId);
@@ -543,6 +599,44 @@ export function HorizontalFilterBar({
               isLoading={tagsLoading}
               icon={<Hash className="size-3 shrink-0 opacity-75" aria-hidden="true" />}
             />
+          )}
+
+          {Boolean(appCurrentUser) && showFollowingToggle && !isManagePage && pathname !== "/forum/creators" && (
+            <button
+              type="button"
+              aria-pressed={selectedFollowing}
+              onClick={() =>
+                setSingleParam("following", selectedFollowing ? "" : "true")
+              }
+              className={cn(
+                "inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer select-none whitespace-nowrap",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                selectedFollowing
+                  ? "border-primary/40 bg-primary/10 text-primary font-semibold"
+                  : "border-border bg-background text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              )}
+            >
+              <Users className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Following</span>
+            </button>
+          )}
+
+          {hasMyAcademicProfile && !isManagePage && (
+            <button
+              type="button"
+              aria-pressed={isMySubjectsActive}
+              onClick={toggleMySubjectsFilter}
+              className={cn(
+                "inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer select-none whitespace-nowrap",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                isMySubjectsActive
+                  ? "border-primary/40 bg-primary/10 text-primary font-semibold"
+                  : "border-border bg-background text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              )}
+            >
+              <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>My Subjects &amp; Level</span>
+            </button>
           )}
         </div>
 

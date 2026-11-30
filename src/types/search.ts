@@ -1,9 +1,22 @@
 import { Subject, Level, ConfidenceBand } from "./index";
+import type { ContributorTier } from "./contribution";
 
 export interface SearchAuthor {
   id: string;
+  username?: string | null;
   display_name: string;
   image_url: string | null;
+}
+
+export interface SearchUserItem {
+  id: string;
+  username: string;
+  display_name: string;
+  image_url: string | null;
+  role: string;
+  contributor_tier: ContributorTier;
+  level: Level | null;
+  good_subjects: Subject[];
 }
 
 export interface SearchPostItem {
@@ -59,6 +72,7 @@ export interface UnifiedSearchCounts {
   problems: number;
   lessons: number;
   resources: number;
+  users: number;
   total: number;
 }
 
@@ -67,6 +81,7 @@ export interface UnifiedSearchResults {
   problems: SearchProblemItem[];
   lessons: SearchLessonItem[];
   resources: SearchResourceItem[];
+  users: SearchUserItem[];
 }
 
 export interface UnifiedSearchResponse {
@@ -76,4 +91,4 @@ export interface UnifiedSearchResponse {
   results: UnifiedSearchResults;
 }
 
-export type SearchCategoryFilter = "all" | "posts" | "problems" | "lessons" | "resources";
+export type SearchCategoryFilter = "all" | "posts" | "problems" | "lessons" | "resources" | "users";

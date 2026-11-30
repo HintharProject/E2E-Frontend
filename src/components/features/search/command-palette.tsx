@@ -14,8 +14,10 @@ import {
   CornerDownLeft,
   Loader2,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { ConfidenceBadge } from "@/components/features/problems/confidence-badge";
+import { ContributorBadge } from "@/components/features/contributions/contributor-badge";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +29,7 @@ import {
   SearchProblemItem,
   SearchLessonItem,
   SearchResourceItem,
+  SearchUserItem,
 } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +38,7 @@ type NavigableItem =
   | { type: "problem"; item: SearchProblemItem; href: string }
   | { type: "lesson"; item: SearchLessonItem; href: string }
   | { type: "resource"; item: SearchResourceItem; href: string }
+  | { type: "user"; item: SearchUserItem; href: string }
   | { type: "see_all"; query: string; href: string };
 
 const SUGGESTIONS = [
@@ -85,10 +89,11 @@ export function CommandPalette() {
     enabled: isCommandPaletteOpen,
   });
 
-  const posts = data?.results.posts || [];
-  const problems = data?.results.problems || [];
-  const lessons = data?.results.lessons || [];
-  const resources = data?.results.resources || [];
+  const posts = useMemo(() => data?.results.posts || [], [data?.results.posts]);
+  const problems = useMemo(() => data?.results.problems || [], [data?.results.problems]);
+  const lessons = useMemo(() => data?.results.lessons || [], [data?.results.lessons]);
+  const resources = useMemo(() => data?.results.resources || [], [data?.results.resources]);
+  const users = useMemo(() => data?.results.users || [], [data?.results.users]);
 
   // Build flattened list of navigable items for keyboard navigation
   const flatItems: NavigableItem[] = useMemo(() => {
@@ -106,6 +111,15 @@ export function CommandPalette() {
     if (activeCategory === "all" || activeCategory === "resources") {
       resources.forEach((r) => items.push({ type: "resource", item: r, href: `/train/${r.id}` }));
     }
+    if (activeCategory === "all" || activeCategory === "users") {
+      users.forEach((u) =>
+        items.push({
+          type: "user",
+          item: u,
+          href: u.username ? `/users/@${u.username}` : `/users/${u.id}`,
+        })
+      );
+    }
 
     if (query.trim().length >= 2) {
       items.push({
@@ -118,7 +132,7 @@ export function CommandPalette() {
     }
 
     return items;
-  }, [posts, problems, lessons, resources, query, activeCategory]);
+  }, [posts, problems, lessons, resources, users, query, activeCategory]);
 
   // Keep selected index in bounds
   useEffect(() => {
@@ -165,7 +179,11 @@ export function CommandPalette() {
   };
 
   const totalResults =
-    (posts.length || 0) + (problems.length || 0) + (lessons.length || 0) + (resources.length || 0);
+    (posts.length || 0) +
+    (problems.length || 0) +
+    (lessons.length || 0) +
+    (resources.length || 0) +
+    (users.length || 0);
 
   return (
     <Dialog open={isCommandPaletteOpen} onOpenChange={(open) => !open && closeCommandPalette()}>
@@ -237,6 +255,7 @@ export function CommandPalette() {
               { id: "problems", label: "Problems" },
               { id: "lessons", label: "Lessons" },
               { id: "resources", label: "Exam Papers" },
+              { id: "users", label: "People" },
             ] as const
           ).map((cat) => {
             const isActive = activeCategory === cat.id;
@@ -568,6 +587,66 @@ export function CommandPalette() {
                       >
                         {resource.paper_type || "Paper"}
                       </Badge>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Section: People */}
+          {(activeCategory === "all" || activeCategory === "users") && users.length > 0 && (
+            <div className="pt-2 first:pt-0">
+              <div className="flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-foreground">
+                <span className="flex items-center gap-1.5">
+                  <Users className="size-3.5 text-primary" /> People ({users.length})
+                </span>
+                <span className="text-[10px] font-normal text-muted-foreground">Learners &amp; Mentors</span>
+              </div>
+              <div className="space-y-1 mt-1">
+                {users.map((person) => {
+                  const itemIndex = flatItems.findIndex(
+                    (f) => f.type === "user" && (f.item as SearchUserItem).id === person.id
+                  );
+                  const isSelected = selectedIndex === itemIndex;
+                  const href = person.username
+                    ? `/users/@${person.username}`
+                    : `/users/${person.id}`;
+
+                  return (
+                    <div
+                      key={person.id}
+                      id={`command-palette-option-${itemIndex}`}
+                      role="option"
+                      aria-selected={isSelected}
+                      data-index={itemIndex}
+                      onClick={() => handleSelect({ type: "user", item: person, href })}
+                      onMouseEnter={() => setSelectedIndex(itemIndex)}
+                      className={cn(
+                        "flex items-center justify-between gap-3 px-3 py-2 rounded-xl cursor-pointer transition-colors text-left",
+                        isSelected
+                          ? "bg-primary/10 text-primary dark:bg-primary/20"
+                          : "hover:bg-muted/60 text-foreground"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <Avatar className="size-6 shrink-0 border border-border">
+                          {person.image_url && <AvatarImage src={person.image_url} />}
+                          <AvatarFallback className="text-[10px]">
+                            {person.display_name?.slice(0, 2).toUpperCase() || "?"}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-xs font-medium truncate">{person.display_name}</p>
+                            <ContributorBadge tier={person.contributor_tier} size="sm" />
+                          </div>
+                          <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5">
+                            {person.username && <span>@{person.username}</span>}
+                            {person.level && <span>• {person.level.name}</span>}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   );
                 })}

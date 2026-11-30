@@ -23,6 +23,7 @@ interface LessonQueryParams {
   authorId?: string;
   state?: string;
   tags?: string;
+  following?: boolean;
   sort?: ContentSortMode;
   timeframe?: TimeframeFilter;
 }
@@ -69,6 +70,7 @@ export function useInfiniteLessons(params: LessonQueryParams = {}) {
         level_id: params.level,
         state: params.state,
         tags: params.tags,
+        following: params.following ? "true" : undefined,
         author_id: params.authorId,
         sort: params.sort,
         timeframe: params.timeframe,

@@ -1,6 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/services/api-client";
+import { getMutationAuthToken } from "@/lib/client-auth";
 import { useAuth } from "@clerk/nextjs";
+import { toast } from "sonner";
+import type { UserPublic } from "@/types";
 
 export function useVotePost() {
   const queryClient = useQueryClient();
@@ -163,30 +166,153 @@ export function useFollowUser() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: async ({ userId, isFollowing }: { userId: string; isFollowing: boolean }) => {
-      const token = await getToken();
+    mutationFn: async ({
+      userId,
+      isFollowing,
+    }: {
+      userId: string;
+      isFollowing: boolean;
+    }) => {
+      const token = await getMutationAuthToken(getToken);
       if (!token) throw new Error("Unauthorized");
+      const encoded = encodeURIComponent(userId);
       if (isFollowing) {
-        await apiFetch(`/users/${userId}/follow/`, token, { method: "POST" });
+        return apiFetch<{
+          status: string;
+          followers_count: number;
+          following_count: number;
+        }>(`/users/${encoded}/follow/`, token, { method: "POST" });
       } else {
-        await apiFetch(`/users/${userId}/follow/`, token, { method: "DELETE" });
+        return apiFetch<{
+          status: string;
+          followers_count: number;
+          following_count: number;
+        }>(`/users/${encoded}/follow/`, token, { method: "DELETE" });
       }
     },
     onMutate: async ({ userId, isFollowing }) => {
-      await queryClient.cancelQueries({ queryKey: ["user", userId] });
-      const previousUser = queryClient.getQueryData(["user", userId]);
+      await queryClient.cancelQueries({ queryKey: ["user"] });
+      const previousUserQueries = queryClient.getQueriesData({
+        queryKey: ["user"],
+      });
+      const normTarget = userId.replace(/^@+/, "").toLowerCase();
 
-      if (previousUser) {
-        queryClient.setQueryData(["user", userId], (old: any) => ({ ...old, is_following: isFollowing }));
-      }
-      return { previousUser };
+      queryClient.setQueriesData<UserPublic | undefined>(
+        { queryKey: ["user"] },
+        (old) => {
+          if (!old || typeof old !== "object") return old;
+          const matches =
+            old.id === userId ||
+            (typeof old.username === "string" &&
+              old.username.toLowerCase() === normTarget);
+          if (!matches) return old;
+          const currentFollowing = Boolean(old.is_following);
+          const delta =
+            currentFollowing === isFollowing ? 0 : isFollowing ? 1 : -1;
+          return {
+            ...old,
+            is_following: isFollowing,
+            followers_count: Math.max(0, (old.followers_count ?? 0) + delta),
+          };
+        }
+      );
+
+      return { previousUserQueries };
     },
-    onError: (err, variables, context) => {
-      if (context?.previousUser) queryClient.setQueryData(["user", variables.userId], context.previousUser);
+    onError: (err: unknown, _variables, context) => {
+      if (context?.previousUserQueries) {
+        for (const [key, data] of context.previousUserQueries) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+      toast.error(
+        (err as { message?: string } | undefined)?.message ||
+          "Could not update follow status."
+      );
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["user"] });
+      queryClient.invalidateQueries({ queryKey: ["followers"] });
+      queryClient.invalidateQueries({ queryKey: ["following"] });
       queryClient.invalidateQueries({ queryKey: ["posts"] });
+      queryClient.invalidateQueries({ queryKey: ["lessons"] });
+      queryClient.invalidateQueries({ queryKey: ["problems"] });
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] });
+    },
+  });
+}
+
+export function useBlockUser() {
+  const queryClient = useQueryClient();
+  const { getToken } = useAuth();
+
+  return useMutation({
+    mutationFn: async ({
+      userId,
+      isBlocking,
+    }: {
+      userId: string;
+      isBlocking: boolean;
+    }) => {
+      const token = await getMutationAuthToken(getToken);
+      if (!token) throw new Error("Unauthorized");
+      const encoded = encodeURIComponent(userId);
+      if (isBlocking) {
+        return apiFetch(`/users/${encoded}/block/`, token, { method: "POST" });
+      } else {
+        return apiFetch(`/users/${encoded}/block/`, token, {
+          method: "DELETE",
+        });
+      }
+    },
+    onSuccess: (_data, variables) => {
+      toast.success(variables.isBlocking ? "User blocked." : "User unblocked.");
+    },
+    onError: (err: unknown) => {
+      toast.error(
+        (err as { message?: string } | undefined)?.message ||
+          "Could not update block status."
+      );
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["user"] });
+      queryClient.invalidateQueries({ queryKey: ["blocked-users"] });
+      queryClient.invalidateQueries({ queryKey: ["followers"] });
+      queryClient.invalidateQueries({ queryKey: ["following"] });
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      queryClient.invalidateQueries({ queryKey: ["lessons"] });
+      queryClient.invalidateQueries({ queryKey: ["problems"] });
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] });
+    },
+  });
+}
+
+export function useRemoveFollower() {
+  const queryClient = useQueryClient();
+  const { getToken } = useAuth();
+
+  return useMutation({
+    mutationFn: async (followerId: string) => {
+      const token = await getMutationAuthToken(getToken);
+      if (!token) throw new Error("Unauthorized");
+      await apiFetch(`/users/me/followers/${followerId}/`, token, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      toast.success("Follower removed.");
+    },
+    onError: (err: unknown) => {
+      toast.error(
+        (err as { message?: string } | undefined)?.message ||
+          "Could not remove follower."
+      );
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["user"] });
+      queryClient.invalidateQueries({ queryKey: ["followers"] });
+      queryClient.invalidateQueries({ queryKey: ["following"] });
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] });
     },
   });
 }

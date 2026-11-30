@@ -23,6 +23,7 @@ export function ForumFeed({
   postTypes = [],
   tagIds = [],
   feed,
+  following = false,
   authorId,
   hideSort = false,
 }: {
@@ -31,6 +32,7 @@ export function ForumFeed({
   postTypes?: string[];
   tagIds?: string[];
   feed?: 'main' | 'announcement' | 'creator';
+  following?: boolean;
   authorId?: string;
   hideSort?: boolean;
 }) {
@@ -78,6 +80,7 @@ export function ForumFeed({
       type: postTypes.join(","),
       tags: tagIds.join(","),
       feed,
+      following,
       authorId,
       sort: currentSort,
       timeframe: currentTimeframe,
@@ -111,7 +114,7 @@ export function ForumFeed({
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const hasActiveFilters =
-    subjects.length > 0 || levels.length > 0 || postTypes.length > 0 || tagIds.length > 0;
+    subjects.length > 0 || levels.length > 0 || postTypes.length > 0 || tagIds.length > 0 || following;
 
   const activeFiltersKey = [
     subjects.join(","),
@@ -119,6 +122,7 @@ export function ForumFeed({
     postTypes.join(","),
     tagIds.join(","),
     feed || "",
+    following ? "following" : "",
     authorId || "",
   ].join("|");
 

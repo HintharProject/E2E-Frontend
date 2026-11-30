@@ -72,6 +72,7 @@ export function LessonsFeed({
   const urlSubjects = parseFilterList(searchParams.get("subject"));
   const urlLevels = parseFilterList(searchParams.get("level"));
   const urlTags = parseFilterList(searchParams.get("tags"));
+  const followingParam = searchParams.get("following") === "true";
 
   const effectiveSubjects = urlSubjects.length > 0 ? urlSubjects : subjects;
   const effectiveLevels = urlLevels.length > 0 ? urlLevels : levels;
@@ -88,7 +89,10 @@ export function LessonsFeed({
   });
 
   const isShelfMode =
-    effectiveSubjects.length === 0 && effectiveTags.length === 0 && !onlyMine;
+    effectiveSubjects.length === 0 &&
+    effectiveTags.length === 0 &&
+    !onlyMine &&
+    !followingParam;
 
   const sortedLevels = useMemo(
     () =>
@@ -220,6 +224,7 @@ export function LessonsFeed({
       tags: effectiveTags.join(","),
       authorId: effectiveAuthorId,
       state: effectiveState,
+      following: followingParam && !onlyMine,
       sort: currentSort,
       timeframe: currentTimeframe,
     });
@@ -303,6 +308,7 @@ export function LessonsFeed({
     effectiveSubjects.length > 0 ||
     effectiveLevels.length > 0 ||
     effectiveTags.length > 0 ||
+    followingParam ||
     Boolean(effectiveState) ||
     onlyMine;
 

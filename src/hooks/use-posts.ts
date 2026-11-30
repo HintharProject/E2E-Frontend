@@ -24,6 +24,7 @@ interface PostQueryParams {
   type?: string;
   tags?: string;
   feed?: "main" | "announcement" | "creator";
+  following?: boolean;
   authorId?: string;
   sort?: ContentSortMode;
   timeframe?: TimeframeFilter;
@@ -72,6 +73,7 @@ export function useInfinitePosts(params: PostQueryParams = {}) {
         post_type: params.type,
         tags: params.tags,
         feed: params.feed,
+        following: params.following ? "true" : undefined,
         author_id: params.authorId,
         sort: params.sort,
         timeframe: params.timeframe,
