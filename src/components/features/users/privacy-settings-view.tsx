@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
-import { Eye, Loader2, ShieldBan, ShieldCheck } from "lucide-react";
+import { AtSign, Eye, Loader2, ShieldBan, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,30 @@ import { useBlockedUsers } from "@/hooks/use-user-social";
 import { useBlockUser } from "@/hooks/use-interactions";
 import { getMutationAuthToken } from "@/lib/client-auth";
 import { updateCurrentUser } from "@/services/user-service";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+import type { MentionPolicy } from "@/types/user";
+
+const MENTION_POLICY_OPTIONS: {
+  value: MentionPolicy;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "EVERYONE",
+    label: "Everyone",
+    description: "Any non-blocked learner can @mention you.",
+  },
+  {
+    value: "FOLLOWING_ONLY",
+    label: "People I follow",
+    description: "Only learners you follow trigger @mention alerts.",
+  },
+  {
+    value: "NOBODY",
+    label: "Nobody",
+    description: "Disable @mention notifications across the platform.",
+  },
+];
 
 function getInitials(name?: string | null): string {
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
@@ -48,6 +72,24 @@ export function PrivacySettingsView() {
       toast.success("Privacy preference updated.");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to update privacy setting.";
+      toast.error(msg);
+    } finally {
+      setSavingField(null);
+    }
+  };
+
+  const handleMentionPolicyChange = async (policy: MentionPolicy) => {
+    setSavingField("allow_mentions_from");
+    try {
+      const token = await getMutationAuthToken(getToken);
+      if (!token) throw new Error("Please sign in to update privacy settings.");
+      await updateCurrentUser({ allow_mentions_from: policy }, token);
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] });
+      queryClient.invalidateQueries({ queryKey: ["user"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications", "preferences"] });
+      toast.success("Mention reachability policy updated.");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to update mention policy.";
       toast.error(msg);
     } finally {
       setSavingField(null);
@@ -155,7 +197,59 @@ export function PrivacySettingsView() {
         </div>
       </section>
 
-      {/* Card 2: Blocked Users */}
+      {/* Card 2: Mentions & Reachability */}
+      <section className="rounded-xl border border-border bg-card p-6 shadow-card space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <AtSign className="size-4" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-heading text-base font-semibold text-foreground">
+              Mentions &amp; Reachability
+            </h2>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Choose who can trigger @mention notifications for you in posts, problems, solutions, and comments.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {MENTION_POLICY_OPTIONS.map((opt) => {
+            const active = (user.allow_mentions_from ?? "EVERYONE") === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                disabled={savingField !== null}
+                aria-pressed={active}
+                onClick={() => handleMentionPolicyChange(opt.value)}
+                className={cn(
+                  "flex min-h-[44px] flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                  active
+                    ? "border-primary bg-primary/[0.06] text-foreground"
+                    : "border-border bg-background text-foreground hover:bg-muted/50"
+                )}
+              >
+                <span className="text-xs font-semibold">{opt.label}</span>
+                <span className="text-[11px] text-muted-foreground leading-relaxed">
+                  {opt.description}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-xs text-muted-foreground">
+          <Link
+            href="/settings/notifications"
+            className="font-medium text-primary hover:underline"
+          >
+            Manage alert delivery &amp; Exam Focus DND in Notifications →
+          </Link>
+        </p>
+      </section>
+
+      {/* Card 3: Blocked Users */}
       <section className="rounded-xl border border-border bg-card p-6 shadow-card space-y-5">
         <div className="flex items-start gap-3">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-destructive/10 text-destructive">

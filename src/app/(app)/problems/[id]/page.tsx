@@ -28,6 +28,7 @@ import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 import { ProblemAuthorActions } from "@/components/features/problems/problem-author-actions";
 import { StaffContentActionMenu } from "@/components/features/moderation/staff-content-action-menu";
+import { MuteTargetButton } from "@/components/features/notifications/mute-target-button";
 import { BaseDetailedCard } from "@/components/ui/base-card";
 import { DetailedArticleSkeleton } from "@/components/features/skeletons";
 import { VoteWidget } from "@/components/features/contributions/vote-widget";
@@ -133,7 +134,8 @@ export default function ProblemDetailPage({ params }: { params: Promise<{ id: st
           title={problem.title}
           description={`Asked ${formatDate(problem.created_at)}`}
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {user && <MuteTargetButton muteType="PROBLEM" targetId={problem.id} />}
               {isAuthor && <ProblemAuthorActions problemId={problem.id} isLocked={isLocked} />}
               <StaffContentActionMenu
                 targetType="PROBLEM"

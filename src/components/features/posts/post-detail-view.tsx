@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PostInteractions } from "@/components/features/posts/post-interactions";
 import { PostComments } from "@/components/features/comments/post-comments";
 import { PostAuthorActions } from "@/components/features/posts/post-author-actions";
+import { MuteTargetButton } from "@/components/features/notifications/mute-target-button";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { isContentAuthor } from "@/types/user";
 import { useUser } from "@clerk/nextjs";
@@ -102,7 +103,14 @@ export function PostDetailView({ postId }: { postId: string }) {
         className="mb-0 border-b border-border pb-4"
         title={post.title}
         description={`Posted ${formatDate(post.created_at)}`}
-        actions={isAuthor ? <PostAuthorActions postId={post.id} /> : undefined}
+        actions={
+          user || isAuthor ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {user && <MuteTargetButton muteType="POST" targetId={post.id} />}
+              {isAuthor && <PostAuthorActions postId={post.id} />}
+            </div>
+          ) : undefined
+        }
       />
       <BaseDetailedCard
         headerClassName="pt-3"

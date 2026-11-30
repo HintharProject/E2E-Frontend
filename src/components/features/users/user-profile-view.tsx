@@ -31,6 +31,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ContributorBadge } from "@/components/features/contributions/contributor-badge";
 import { ReportModal } from "@/components/features/moderation/report-modal";
 import { StaffUserQuickActions } from "@/components/features/moderation/staff-user-quick-actions";
+import { MuteTargetButton } from "@/components/features/notifications/mute-target-button";
 import { useAuthGate } from "@/components/features/auth/auth-gate-modal";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useLevels, useSubjects } from "@/hooks/use-metadata";
@@ -528,7 +529,15 @@ export function UserProfileView({ userId }: { userId: string }) {
                       >
                         <MoreHorizontal className="size-4" />
                       </PopoverTrigger>
-                      <PopoverContent align="start" className="w-48 p-1.5 space-y-0.5">
+                      <PopoverContent align="start" className="w-56 p-1.5 space-y-0.5">
+                        {profile.is_following && (
+                          <MuteTargetButton
+                            muteType="CREATOR"
+                            targetId={profile.id}
+                            variant="menu-item"
+                            onCompleted={() => setMenuOpen(false)}
+                          />
+                        )}
                         {!isStaffTarget && (
                           <button
                             type="button"
