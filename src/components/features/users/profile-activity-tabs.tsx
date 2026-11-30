@@ -7,6 +7,7 @@ import { ForumFeed } from "@/components/features/forum-feed";
 import { ProblemCard } from "@/components/features/problems/problem-card";
 import { ContributionCard } from "@/components/features/users/contribution-card";
 import { ContributionLedgerTable } from "@/components/features/contributions/contribution-ledger-table";
+import { ProfileCollectionsTab } from "@/components/features/users/profile-collections-tab";
 import { PostCardSkeleton, ProblemCardSkeleton } from "@/components/features/skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
@@ -19,13 +20,14 @@ import { apiFetch, buildQueryString } from "@/services/api-client";
 import { cn } from "@/lib/utils";
 import type { Problem } from "@/types";
 
-type ProfileTab = "posts" | "problems" | "contributions" | "reputation";
+type ProfileTab = "posts" | "problems" | "contributions" | "collections" | "reputation";
 
-const TABS: { id: ProfileTab; label: string }[] = [
-  { id: "posts", label: "Posts" },
-  { id: "problems", label: "Solve!" },
-  { id: "contributions", label: "Solutions" },
-  { id: "reputation", label: "Ledger" },
+const TABS: { id: ProfileTab; label: string; showPoints?: boolean }[] = [
+  { id: "posts", label: "Posts", showPoints: true },
+  { id: "problems", label: "Solve!", showPoints: true },
+  { id: "contributions", label: "Solutions", showPoints: true },
+  { id: "collections", label: "Collections", showPoints: false },
+  { id: "reputation", label: "Ledger", showPoints: true },
 ];
 
 function Timeline({ children }: { children: React.ReactNode }) {
@@ -153,7 +155,7 @@ export function ProfileActivityTabs({ userId }: { userId: string }) {
   const { data: stats } = useContributionStats(userId);
   const activityPoints = getActivityPoints(stats);
 
-  const pointsMap: Record<ProfileTab, number> = {
+  const pointsMap: Partial<Record<ProfileTab, number>> = {
     posts: activityPoints.posts,
     problems: activityPoints.problems,
     contributions: activityPoints.solutions,
@@ -210,16 +212,18 @@ export function ProfileActivityTabs({ userId }: { userId: string }) {
               )}
             >
               <span>{item.label}</span>
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold transition-colors",
-                  isActive
-                    ? "bg-primary-foreground/20 text-primary-foreground"
-                    : "bg-muted text-muted-foreground group-hover:text-foreground"
-                )}
-              >
-                {formatContributionPoints(pts)}
-              </span>
+              {item.showPoints && (
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold transition-colors",
+                    isActive
+                      ? "bg-primary-foreground/20 text-primary-foreground"
+                      : "bg-muted text-muted-foreground group-hover:text-foreground"
+                  )}
+                >
+                  {formatContributionPoints(pts)}
+                </span>
+              )}
             </button>
           );
         })}
@@ -233,6 +237,7 @@ export function ProfileActivityTabs({ userId }: { userId: string }) {
         )}
         {tab === "problems" && <ProblemsTimeline userId={userId} />}
         {tab === "contributions" && <ContributionsTimeline userId={userId} />}
+        {tab === "collections" && <ProfileCollectionsTab userId={userId} />}
         {tab === "reputation" && <ContributionLedgerTable userId={userId} />}
       </div>
     </section>
