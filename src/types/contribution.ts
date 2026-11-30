@@ -55,6 +55,8 @@ export interface LifetimeTotals {
   total_upvotes_received: number;
   total_downvotes_received: number;
   solutions_count: number;
+  high_confidence_solutions_count?: number;
+  lessons_published_count?: number;
   high_confidence_problems_count: number;
 }
 
@@ -73,6 +75,14 @@ export interface ContributionStats {
   activity_totals?: ActivityTotals;
   points_breakdown_by_category: PointsBreakdown;
   lifetime_totals: LifetimeTotals;
+  subject_proof?: Array<{
+    subject_id: string;
+    subject_code: string;
+    subject_name: string;
+    solutions_count: number;
+    solutions_score_sum: number;
+    lessons_count: number;
+  }>;
 }
 
 export type ContributionEventType =

@@ -2,6 +2,13 @@ export * from "./contribution";
 export * from "./train";
 export * from "./search";
 import type { ContributorTier, ReputationSummary } from "./contribution";
+import type {
+  ExternalLinkItem,
+  PreferredLanguage,
+  SubjectProofItem,
+  TargetExamSession,
+  UserProfileStats,
+} from "./user";
 
 export type RoleEnum = "USER" | "MODERATOR" | "ADMIN" | "SUPERADMIN";
 export type BanStatusEnum = "ACTIVE" | "WARNING" | "BANNED_24H" | "BANNED_7D" | "PERMANENT_BAN";
@@ -11,15 +18,30 @@ export type StateEnum = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 export interface UserPublic {
   id: string;
   clerk_id: string;
+  username?: string;
   display_name: string;
   profile_image_url: string | null;
   role: RoleEnum;
   created_at: string;
   weak_subjects?: string[] | null;
+  weak_subjects_hidden?: boolean;
   good_subjects?: string[] | null;
   bio?: string | null;
   level?: string | null;
   custom_level?: string | null;
+  preferred_language?: PreferredLanguage | null;
+  target_exam_year?: number | null;
+  target_exam_session?: TargetExamSession | null;
+  school?: string | null;
+  school_hidden?: boolean;
+  external_links?: ExternalLinkItem[];
+  followers_count?: number;
+  following_count?: number;
+  is_following?: boolean;
+  is_followed_by?: boolean;
+  is_blocked?: boolean;
+  stats?: UserProfileStats;
+  subject_proof?: SubjectProofItem[];
   contribution_points?: number;
   contributor_tier?: ContributorTier;
   dynamic_vote_weight?: number;
@@ -27,6 +49,45 @@ export interface UserPublic {
   ban_status?: BanStatusEnum;
   ban_expires_at?: string | null;
   email?: string;
+}
+
+export interface UserSummaryItem {
+  id: string;
+  username: string;
+  display_name: string;
+  profile_image_url: string | null;
+  contributor_tier: ContributorTier;
+  role: RoleEnum;
+  is_following: boolean;
+  is_followed_by: boolean;
+}
+
+export interface BlockedUserItem {
+  id: string;
+  username: string;
+  display_name: string;
+  profile_image_url: string | null;
+  blocked_at: string;
+}
+
+export interface PublicCollectionPreviewItem {
+  id: string;
+  item_type: "LESSON" | "PROBLEM" | "POST" | "SOLUTION" | "RESOURCE" | "UNKNOWN";
+  title: string;
+}
+
+export interface PublicCollectionCard {
+  id: string;
+  title: string;
+  items_count: number;
+  preview_items: PublicCollectionPreviewItem[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserPublicCollectionsResponse {
+  study_plans: PublicCollectionCard[];
+  saved_sessions: PublicCollectionCard[];
 }
 
 export interface Subject {
