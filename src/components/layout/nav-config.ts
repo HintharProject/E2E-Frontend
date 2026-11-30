@@ -175,9 +175,16 @@ export function getRouteContext(pathname: string): RouteContext {
     return { parent: { label: "Saved Sessions", href: "/saved-sessions" }, title: "Saved Session" };
   }
 
+  if (pathname === "/notifications") return { title: "Notifications" };
   if (pathname.startsWith("/users/")) return { title: "Scholar Dossier" };
   if (pathname === "/settings/account") {
     return { parent: { label: "Settings", href: "/settings/profile" }, title: "Account" };
+  }
+  if (pathname === "/settings/privacy") {
+    return { parent: { label: "Settings", href: "/settings/profile" }, title: "Privacy & Safety" };
+  }
+  if (pathname === "/settings/notifications") {
+    return { parent: { label: "Settings", href: "/settings/profile" }, title: "Notifications" };
   }
   if (pathname.startsWith("/settings")) {
     return { parent: { label: "Settings", href: "/settings/profile" }, title: "Profile" };

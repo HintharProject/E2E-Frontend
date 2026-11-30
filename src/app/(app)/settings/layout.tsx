@@ -6,6 +6,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
     { href: "/settings/profile", label: "Edit Profile" },
     { href: "/settings/account", label: "Account Details" },
     { href: "/settings/privacy", label: "Privacy & Safety" },
+    { href: "/settings/notifications", label: "Notifications" },
   ];
 
   return (

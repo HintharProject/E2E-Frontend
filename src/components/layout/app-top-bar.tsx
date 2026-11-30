@@ -33,6 +33,7 @@ import { useUIStore } from "@/lib/store/ui-store";
 import { useRefreshStore } from "@/lib/store/refresh-store";
 import { isWriteLocked } from "@/types/user";
 import { MobileNav } from "./mobile-nav";
+import { NotificationBell } from "@/components/features/notifications/notification-bell";
 import { getRouteContext } from "./nav-config";
 import { cn } from "@/lib/utils";
 
@@ -279,6 +280,8 @@ export function AppTopBar() {
                 <RefreshCw className="size-4" aria-hidden="true" />
               )}
             </Button>
+
+            {user && <NotificationBell />}
 
             {/* Guest Sign in / Sign up CTA OR Contextual Primary CTA */}
             {!user && !isLoading ? (
