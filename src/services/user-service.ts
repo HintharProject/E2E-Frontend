@@ -3,6 +3,7 @@ import type {
   AvatarSource,
   BanState,
   ExternalLinkItem,
+  MentionPolicy,
   PreferredLanguage,
   Role,
   TargetExamSession,
@@ -55,6 +56,7 @@ interface ApiUserResponse {
   can_edit_external_links?: boolean;
   show_school_publicly?: boolean;
   show_weak_subjects_publicly?: boolean;
+  allow_mentions_from?: MentionPolicy;
   followers_count?: number;
   following_count?: number;
   contribution_points?: number;
@@ -94,6 +96,7 @@ export function mapApiUserToAppUser(data: ApiUserResponse): AppUser {
     can_edit_external_links: Boolean(data.can_edit_external_links),
     show_school_publicly: data.show_school_publicly ?? true,
     show_weak_subjects_publicly: data.show_weak_subjects_publicly ?? true,
+    allow_mentions_from: data.allow_mentions_from ?? "EVERYONE",
     followers_count: data.followers_count ?? 0,
     following_count: data.following_count ?? 0,
     contribution_points:

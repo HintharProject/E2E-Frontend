@@ -14,6 +14,7 @@ export type BanState =
 
 export type AvatarSource = "CLERK" | "CUSTOM";
 export type PreferredLanguage = "EN" | "MY" | "BOTH";
+export type MentionPolicy = "EVERYONE" | "FOLLOWING_ONLY" | "NOBODY";
 export type TargetExamSession =
   | "JANUARY"
   | "FEB_MARCH"
@@ -68,6 +69,7 @@ export interface AppUser {
   can_edit_external_links?: boolean;
   show_school_publicly?: boolean;
   show_weak_subjects_publicly?: boolean;
+  allow_mentions_from?: MentionPolicy;
   followers_count?: number;
   following_count?: number;
   contribution_points?: number;
